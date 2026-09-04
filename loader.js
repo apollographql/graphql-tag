@@ -27,9 +27,9 @@ function expandImports(source, doc) {
   `;
 
   lines.some((line) => {
-    const result = line.match(/^#\s?import (.+)$/);
+    const result = line.match(/^#\s?import\s+(['"])((?:\\.|(?!\1).)*)\1/);
     if (result) {
-      const importFile = result[1];
+      const importFile = JSON.stringify(result[2]);
       const parseDocument = `require(${importFile})`;
       const appendDef = `doc.definitions = doc.definitions.concat(unique(${parseDocument}.definitions));`;
       outputCode += appendDef + os.EOL;

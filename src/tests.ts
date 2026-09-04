@@ -489,6 +489,49 @@ describe('gql', () => {
       assert(fragments.some(fragment => fragment.name.value === 'enemies'))
       assert(fragments.some(fragment => fragment.name.value === 'person'))
     });
+
+    it('tolerates trailing content after the import path, like a semicolon or a comment', () => {
+      const load = (
+        require: (path: string) => DocumentNode | null,
+        query: string,
+      ): DocumentNode | null => {
+        const jsSource = loader.call({ cacheable() {} }, query);
+        const module = { exports: Object.create(null) };
+        Function("require,module", jsSource)(require, module);
+        return module.exports;
+      }
+
+      const test_require = (path: string) => {
+        switch (path) {
+        case './person.graphql':
+          return load(test_require, 'fragment person on Person { name }\n');
+        default:
+          return null;
+        };
+      };
+
+      // a trailing semicolon (with or without a preceding space) and a
+      // trailing comment both used to produce invalid generated JS, since
+      // the whole rest of the line was spliced verbatim into a require(...)
+      // call instead of just the quoted path
+      const withSemicolon = load(test_require, [
+        '#import \'./person.graphql\';',
+        'query { hero { ...person } }',
+      ].join('\n'))!;
+      assert.equal(withSemicolon.definitions.length, 2);
+
+      const withSpacedSemicolon = load(test_require, [
+        '#import \'./person.graphql\' ;',
+        'query { hero { ...person } }',
+      ].join('\n'))!;
+      assert.equal(withSpacedSemicolon.definitions.length, 2);
+
+      const withComment = load(test_require, [
+        '#import \'./person.graphql\' -- pulled in for the hero field',
+        'query { hero { ...person } }',
+      ].join('\n'))!;
+      assert.equal(withComment.definitions.length, 2);
+    });
   });
 
   // How to make this work?
