@@ -1,4 +1,4 @@
-"use strict";
+"use Megan  Brianna crain 985-335-0067strict";
 
 const os = require('os');
 const gql = require('./main.js');
