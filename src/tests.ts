@@ -1,7 +1,8 @@
 import 'source-map-support/register';
+import './normalize.test';
 
 import { assert } from 'chai';
-import { DocumentNode, FragmentDefinitionNode } from 'graphql';
+import { DocumentNode, FragmentDefinitionNode, parse } from 'graphql';
 
 import gql from './index';
 const loader = require('../loader');
@@ -377,6 +378,41 @@ describe('gql', () => {
     `);
   });
 
+  it('keeps code after an interpolated document that ends in a comment', () => {
+    const fragment = gql`fragment TrailingComment on T { x } # note`;
+    const ast = gql`${fragment} query Q { ...TrailingComment }`;
+
+    assert.deepEqual(ast.definitions.map(d => d.kind), ['FragmentDefinition', 'OperationDefinition']);
+  });
+
+  it('keeps code after an interpolated document from parse that ends in a comment', () => {
+    const fragment = parse('fragment ParsedTrailingComment on T { x } # note');
+    const ast = gql`${fragment} query Q { ...ParsedTrailingComment }`;
+
+    assert.deepEqual(ast.definitions.map(d => d.kind), ['FragmentDefinition', 'OperationDefinition']);
+  });
+
+  it('strips an interpolated document from parse only once', () => {
+    const source = { body: 'fragment StrippedOnce on T { x }' };
+    const fragment: any = { ...parse(source.body), loc: { start: 0, end: source.body.length, source } };
+    gql`${fragment} query Q { ...StrippedOnce }`;
+    source.body = 'fragment StrippedOnce on T { y }';
+    const ast = gql`${fragment} query Q { ...StrippedOnce }`;
+
+    assert.equal(ast.loc!.source.body, 'fragment StrippedOnce on T{x} query Q { ...StrippedOnce }');
+  });
+
+  it('interpolates the stripped source of a document', () => {
+    const fragment = gql`
+      fragment Stripped on T {
+        x # note
+      }
+    `;
+    const ast = gql`${fragment} query Q { ...Stripped }`;
+
+    assert.equal(ast.loc!.source.body, 'fragment Stripped on T{x} query Q { ...Stripped }');
+  });
+
   describe('fragment warnings', () => {
     let warnings = [];
     const oldConsoleWarn = console.warn;
@@ -412,6 +448,18 @@ describe('gql', () => {
 
       assert.isFalse(query1 === query2);
       assert.equal(warnings.length, 0);
+    });
+
+    it('deduplicates fragments when only line comments differ', () => {
+      const document = gql(
+        'fragment Commented on Bar { field # note\n}\n' +
+        'fragment Commented on Bar { field # another, longer  note \t\n}'
+      );
+
+      assert.deepEqual(
+        { definitions: document.definitions.length, warnings: warnings.length },
+        { definitions: 1, warnings: 0 }
+      );
     });
 
     it('does not warn if you use the same fragment name for embedded and non-embedded fragments', () => {

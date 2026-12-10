@@ -1,4 +1,5 @@
 import { parse } from 'graphql';
+import { normalize, collapseWhitespace } from "./normalize";
 
 import {
   DocumentNode,
@@ -9,17 +10,14 @@ import {
 // A map docString -> graphql document
 const docCache = new Map<string, DocumentNode>();
 
+// A map graphql document -> stripped source, used when interpolating the document
+const strippedSources = normalize !== collapseWhitespace ?  new WeakMap<DocumentNode, string>() : null;
+
 // A map fragmentName -> [normalized source]
 const fragmentSourceMap = new Map<string, Set<string>>();
 
 let printFragmentWarnings = true;
 let experimentalFragmentVariables = false;
-
-// Strip insignificant whitespace
-// Note that this could do a lot more, such as reorder fields etc.
-function normalize(string: string) {
-  return string.replace(/[\s,]+/g, ' ').trim();
-}
 
 function cacheKeyFromLoc(loc: Location) {
   return normalize(loc.source.body.substring(loc.start, loc.end));
@@ -110,12 +108,11 @@ function parseDocument(source: string) {
     if (!parsed || parsed.kind !== 'Document') {
       throw new Error('Not a valid GraphQL document.');
     }
-    docCache.set(
-      cacheKey,
-      // check that all "new" fragments inside the documents are consistent with
-      // existing fragments of the same name
-      stripLoc(processFragments(parsed)),
-    );
+    // check that all "new" fragments inside the documents are consistent with
+    // existing fragments of the same name
+    const document = stripLoc(processFragments(parsed));
+    docCache.set(cacheKey, document);
+    strippedSources?.set(document, cacheKey);
   }
   return docCache.get(cacheKey)!;
 }
@@ -134,7 +131,17 @@ export function gql(
 
   args.forEach((arg, i) => {
     if (arg && arg.kind === 'Document') {
-      result += arg.loc.source.body;
+      if (strippedSources) {
+        // Documents not created by `gql` are stripped on first interpolation.
+        let stripped = strippedSources.get(arg);
+        if (stripped === undefined) {
+          stripped = normalize(arg.loc.source.body);
+          strippedSources.set(arg, stripped);
+        }
+        result += stripped;
+      } else {
+        result += arg.loc.source.body;
+      }
     } else {
       result += arg;
     }
