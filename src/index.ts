@@ -67,27 +67,33 @@ function processFragments(ast: DocumentNode) {
     definitions,
   };
 }
-
-function stripLoc(doc: DocumentNode) {
-  const workSet = new Set<Record<string, any>>(doc.definitions);
-
-  workSet.forEach(node => {
-    if (node.loc) delete node.loc;
-    Object.keys(node).forEach(key => {
-      const value = node[key];
-      if (value && typeof value === 'object') {
-        workSet.add(value);
-      }
-    });
-  });
-
+function stripLoc(doc: DocumentNode): DocumentNode {
   const loc = doc.loc as Record<string, any>;
   if (loc) {
     delete loc.startToken;
     delete loc.endToken;
   }
 
-  return doc;
+  return {
+    ...doc,
+    definitions: copyWithoutLoc(doc.definitions),
+  };
+}
+
+function copyWithoutLoc(value: any): any {
+  if (Array.isArray(value)) {
+    return value.map(copyWithoutLoc);
+  }
+  if (value && typeof value === 'object') {
+    const copy: Record<string, any> = {};
+    for (const key in value) {
+      if (key !== 'loc') {
+        copy[key] = copyWithoutLoc(value[key]);
+      }
+    }
+    return copy;
+  }
+  return value;
 }
 
 function parseDocument(source: string) {
