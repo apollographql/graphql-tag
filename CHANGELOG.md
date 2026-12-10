@@ -1,12 +1,65 @@
 # Change log
 
+## 2.13.0
+
+### Minor Changes
+
+- [`2478d7d`](https://github.com/apollographql/graphql-tag/commit/2478d7db2d218c223bb1789f967b0ad229b516f0) Thanks [@phryneas](https://github.com/phryneas)! - Improve whitespace normalization & deduplication
+
+  More thorough rules around whitespace normalization now mean that more queries which would result in a deep-equal AST like `{field}` and `{ field }` are treated as identical, returning the same cached DocumentNode instance.
+
+  As a tradeoff, computational costs for normalization have increased, but are still below the cost of `parse`.
+
+- [`2478d7d`](https://github.com/apollographql/graphql-tag/commit/2478d7db2d218c223bb1789f967b0ad229b516f0) Thanks [@phryneas](https://github.com/phryneas)! - Improve normalization of fragment cache keys
+
+  Normalization improvements from this release are also applied to fragment cache keys, reducing the likelihood of "duplicate fragment" warnings for identical fragments that are just formatted differently.
+
+- [#828](https://github.com/apollographql/graphql-tag/pull/828) [`4dc3473`](https://github.com/apollographql/graphql-tag/commit/4dc3473d1ae3e05a3f75d5d3f84486bc6546626d) Thanks [@phryneas](https://github.com/phryneas)! - Change LOC stripping from `delete` to object copy for perf improvements.
+
+- [`2478d7d`](https://github.com/apollographql/graphql-tag/commit/2478d7db2d218c223bb1789f967b0ad229b516f0) Thanks [@phryneas](https://github.com/phryneas)! - Use `stripIgnoredCharacters` from `graphql` for cache keys
+
+  Cache keys are now built with `stripIgnoredCharacters`, so two sources share a cache key only if they parse to the same document.
+  Invalid documents still throw the same syntax errors as before.
+
+  This requires `graphql` 14.3 or newer. With older versions, cache keys are built as in previous releases, and the cache key fixes and improvements in this release do not apply.
+
+- [`2478d7d`](https://github.com/apollographql/graphql-tag/commit/2478d7db2d218c223bb1789f967b0ad229b516f0) Thanks [@phryneas](https://github.com/phryneas)! - Drop comments from deduplication cache keys
+
+  Line comments are no longer part of the cache key, so queries that differ only in comments now return the same DocumentNode instance.
+  This means that both fewer parsed DocumentNodes are held in memory and the cache keys themselves take less memory.
+
+  Comments are still preserved in `document.loc.source.body`, so the original query text including comments remains accessible, but it is the text from the first call that created the cached document.
+
+### Patch Changes
+
+- [`2478d7d`](https://github.com/apollographql/graphql-tag/commit/2478d7db2d218c223bb1789f967b0ad229b516f0) Thanks [@phryneas](https://github.com/phryneas)! - Prevent cache collisions around whitespace normalization
+
+  Previously, cache keys could collide for GraphQL sources that differed only in whitespace or commas in runtime-relevant places like strings.
+
+  This could result in operations with different whitespace in strings being treated as identical, so the same DocumentNode instance could be returned for distinct queries.
+
+  This requires `graphql` 14.3 or newer.
+
+- [`2478d7d`](https://github.com/apollographql/graphql-tag/commit/2478d7db2d218c223bb1789f967b0ad229b516f0) Thanks [@phryneas](https://github.com/phryneas)! - Fix interpolated documents ending in a comment
+
+  When an interpolated document ended in a line comment, everything following it in the template was treated as part of that comment.
+  Interpolated documents are now inserted with comments and insignificant whitespace stripped, so `loc.source.body` of the resulting document contains a compact version of them.
+
+  This requires `graphql` 14.3 or newer.
+
+- [`2478d7d`](https://github.com/apollographql/graphql-tag/commit/2478d7db2d218c223bb1789f967b0ad229b516f0) Thanks [@phryneas](https://github.com/phryneas)! - Fix rare cache collisions involving comments
+
+  Under certain circumstances, comments could cause distinct queries or fragments to share a cache key, so the same DocumentNode instance could be returned for both.
+
+  This requires `graphql` 14.3 or newer.
+
 ## 2.12.7
 
 ### Patch Changes
 
 - [#823](https://github.com/apollographql/graphql-tag/pull/823) [`bc285e5`](https://github.com/apollographql/graphql-tag/commit/bc285e5fc7d8f46fb3e567dadde8ed396e8fda7e) Thanks [@phryneas](https://github.com/phryneas)! - add support for `graphql` 17
 
-- [#458](https://github.com/apollographql/graphql-tag/pull/458) [`fd82f1c`](https://github.com/apollographql/graphql-tag/commit/fd82f1c176a4a13e7fed82708b19ef8e25bc578d) Thanks [@kidroca](https://github.com/kidroca)! - loader: allow a space between `#` and `import` word in gql files. 
+- [#458](https://github.com/apollographql/graphql-tag/pull/458) [`fd82f1c`](https://github.com/apollographql/graphql-tag/commit/fd82f1c176a4a13e7fed82708b19ef8e25bc578d) Thanks [@kidroca](https://github.com/kidroca)! - loader: allow a space between `#` and `import` word in gql files.
 
 ## v2.12.6
 
