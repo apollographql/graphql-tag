@@ -7,8 +7,9 @@ import {
   Location,
 } from 'graphql/language/ast';
 
-// A map docString -> graphql document
+// Cache documents separately for each parser mode.
 const docCache = new Map<string, DocumentNode>();
+const experimentalDocCache = new Map<string, DocumentNode>();
 
 // A map graphql document -> stripped source, used when interpolating the document
 const strippedSources = normalize !== collapseWhitespace ?  new WeakMap<DocumentNode, string>() : null;
@@ -96,7 +97,8 @@ function copyWithoutLoc(value: any): any {
 
 function parseDocument(source: string) {
   var cacheKey = normalize(source);
-  if (!docCache.has(cacheKey)) {
+  const cache = experimentalFragmentVariables ? experimentalDocCache : docCache;
+  if (!cache.has(cacheKey)) {
     const parsed = parse(source, {
       // graphql 14,15,16
       experimentalFragmentVariables,
@@ -111,10 +113,10 @@ function parseDocument(source: string) {
     // check that all "new" fragments inside the documents are consistent with
     // existing fragments of the same name
     const document = stripLoc(processFragments(parsed));
-    docCache.set(cacheKey, document);
+    cache.set(cacheKey, document);
     strippedSources?.set(document, cacheKey);
   }
-  return docCache.get(cacheKey)!;
+  return cache.get(cacheKey)!;
 }
 
 // XXX This should eventually disallow arbitrary string interpolation, like Relay does
@@ -153,6 +155,7 @@ export function gql(
 
 export function resetCaches() {
   docCache.clear();
+  experimentalDocCache.clear();
   fragmentSourceMap.clear();
 }
 
