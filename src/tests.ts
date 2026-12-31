@@ -87,13 +87,17 @@ describe('gql', () => {
   });
 
   it('parses fragments with variable definitions', () => {
+    const source = 'fragment A ($arg: String!) on Type { testQuery }';
+    assert.throws(() => gql(source));
     gql.enableExperimentalFragmentVariables();
 
-    const parsed: any = gql`fragment A ($arg: String!) on Type { testQuery }`;
+    const parsed: any = gql(source);
     assert.equal(parsed.kind, 'Document');
     assert.exists(parsed.definitions[0].variableDefinitions);
+    assert.strictEqual(gql(source), parsed);
 
-    gql.disableExperimentalFragmentVariables()
+    gql.disableExperimentalFragmentVariables();
+    assert.throws(() => gql(source));
   });
 
   // see https://github.com/apollographql/graphql-tag/issues/168
